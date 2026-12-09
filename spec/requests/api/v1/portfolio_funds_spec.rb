@@ -30,6 +30,15 @@ RSpec.describe "Portfolio funds", type: :request do
     expect(json.dig("data", "rates_as_of")).to eq("2026-11-11")
   end
 
+  it "shows the net worth by class with the funds and the reserve" do
+    get "/api/v1/portfolio/net_worth", headers: headers
+
+    expect(response).to have_http_status(:ok)
+    expect(json.dig("data", "classes").pluck("key")).to eq(%w[fund])
+    expect(json.dig("data", "totals", "contributed_cents")).to eq(1_000_000)
+    expect(json.dig("data", "history").last["classes"].keys).to eq(%w[fund])
+  end
+
   it "keeps the funds out of the emergency reserve" do
     get "/api/v1/reserve", headers: headers
 
