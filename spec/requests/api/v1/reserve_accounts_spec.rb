@@ -31,6 +31,17 @@ RSpec.describe "Reserve accounts", type: :request do
     expect(response).to have_http_status(:ok)
   end
 
+  it "creates an investment fund and refuses to change its purpose" do
+    post "/api/v1/reserve_accounts", params: { name: "BTG AUVP Infra CDI FIRF", kind: "fund", purpose: "investment", cdi_percent_bps: 10_000, tax_exempt: true },
+      headers: headers, as: :json
+    expect(response).to have_http_status(:created)
+    expect(json["data"]).to include("kind" => "fund", "purpose" => "investment", "tax_exempt" => true)
+
+    patch "/api/v1/reserve_accounts/#{json.dig("data", "id")}", params: { purpose: "reserve" }, headers: headers, as: :json
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(json.dig("error", "details", "purpose", 0, "code")).to eq("immutable")
+  end
+
   it "answers validation errors with stable codes" do
     post "/api/v1/reserve_accounts", params: cdb.except(:cdi_percent_bps), headers: headers, as: :json
     expect(response).to have_http_status(:unprocessable_content)

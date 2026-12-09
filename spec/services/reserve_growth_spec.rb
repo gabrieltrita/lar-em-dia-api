@@ -37,6 +37,12 @@ RSpec.describe ReserveGrowth do
       expect(factor(cdb, Date.new(2026, 11, 13), Date.new(2026, 11, 14))).to eq((1 + future * BigDecimal("1.1")).round(10))
     end
 
+    it "grows a fund like a CDB with its CDI percentage" do
+      fund = build(:reserve_account, :fund, cdi_percent_bps: 11_000)
+
+      expect(factor(fund, Date.new(2026, 10, 1), Date.new(2026, 10, 2))).to eq(BigDecimal("1.000558668"))
+    end
+
     it "grows a fixed rate account by its annual rate on business days" do
       fixed = build(:reserve_account, kind: :fixed_rate, annual_rate_bps: 1_200)
       daily = described_class.annual_to_daily(BigDecimal("0.12"))

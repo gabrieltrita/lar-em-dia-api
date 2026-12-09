@@ -619,3 +619,16 @@ DELETE /allocations/:id
 - `AllocationPlan` starts from the month's projected closing balance (the same number as `GET /projection`) and adds back what was already used that month, so marking one destination never shrinks the others. Used destinations keep their amount; the others are planned in order up to what is left, and the remainder takes the rest. A month closing at zero or below plans nothing.
 - Marking a destination as used (`Allocation`, once per destination and month, never in a future month: `in_future`) records the planned amount, or the one sent, as a paid expense in the new `surplus_allocation` category (today in the current month, the month's last day in past months), so it comes out of the closing balance. A destination linked to a reserve account goes through `ReserveMovementRecorder` as a deposit with `debit_balance`. Undoing it deletes that expense or deposit (`insufficient_reserve` when a later withdrawal needs it), and deleting the expense from the entries list also undoes it. Deleting a destination keeps the money already used.
 - Destinations and allocations are personal data (`User::PERSONAL_DATA`).
+
+### 27. Investment funds (Lar em Dia)
+
+```http
+POST   /reserve_accounts { "name": "BTG AUVP Infra CDI FIRF", "kind": "fund", "purpose": "investment", "cdi_percent_bps": 10000, "tax_exempt": true }
+POST   /reserve_movements { "account_id": "…", "kind": "anchor", "moved_on": "2026-12-09", "amount_cents": 500000 }
+GET    /portfolio/funds                       -> totals, accounts (with gross, net, invested, yield and tax), rates_as_of
+```
+
+- A fund that follows the CDI (a DI, fixed income or infrastructure fund) is a reserve account with `kind` `fund` and `cdi_percent_bps` (the percentage of the CDI it is expected to yield; `rate_required` without it). Any kind can be created with `purpose` `investment`, so a CDB or a Treasury bond kept as an investment works the same way.
+- `purpose` (`reserve` by default, or `investment`) is set on create and cannot change (`immutable`). Investment accounts are left out of `GET /reserve`, `GET /reserve/projection` and `reserve_cents`; `GET /portfolio/funds` values them today and each `GET /projection` month adds their net value on its last day to `investments_value_cents`, so `net_worth_cents` counts them once.
+- Movements and values work as in the emergency reserve (feature 23): an anchor for what is already invested, deposits and withdrawals, growth from the Central Bank rates and the regressive income tax per deposit. `tax_exempt` covers incentivized infrastructure funds; semiannual come-cotas and IOF are ignored, so the net value is an estimate. With `debit_balance`, deposits and withdrawals use the `investment_contribution` and `investment_redemption` categories.
+- Fund accounts are personal data like the other reserve accounts. Admin metrics count users with funds (`with_funds`) and `fund` in `reserve_accounts_by_kind`.

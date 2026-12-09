@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_21_001000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_001000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -325,6 +325,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_21_001000) do
     t.boolean "tax_exempt", default: false, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "purpose", default: "reserve", null: false
     t.index ["user_id"], name: "index_reserve_accounts_on_user_id"
   end
 
