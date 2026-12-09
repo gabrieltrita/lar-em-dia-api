@@ -2,8 +2,9 @@ class ReserveProjection
   MONTHS_RANGE = (1..60)
   DEFAULT_MONTHS = 12
 
-  def initialize(user, months: DEFAULT_MONTHS, today: Date.current)
+  def initialize(user, months: DEFAULT_MONTHS, purpose: "reserve", today: Date.current)
     @user = user
+    @purpose = purpose
     @months = months
     @today = today
   end
@@ -31,6 +32,6 @@ class ReserveProjection
   private
 
   def ledgers
-    @ledgers ||= ReserveLedger.for_user(@user, today: @today)
+    @ledgers ||= ReserveLedger.for_user(@user, purpose: @purpose, today: @today)
   end
 end

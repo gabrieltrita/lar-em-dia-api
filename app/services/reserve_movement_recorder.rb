@@ -1,6 +1,9 @@
 class ReserveMovementRecorder
   FIELDS = %i[kind moved_on amount_cents].freeze
-  ENTRY_CATEGORIES = { "deposit" => "reserve_deposit", "withdrawal" => "reserve_withdrawal" }.freeze
+  ENTRY_CATEGORIES = {
+    "reserve" => { "deposit" => "reserve_deposit", "withdrawal" => "reserve_withdrawal" },
+    "investment" => { "deposit" => "investment_contribution", "withdrawal" => "investment_redemption" }
+  }.freeze
 
   attr_reader :record, :error_code
 
@@ -52,7 +55,7 @@ class ReserveMovementRecorder
 
     entry = record.entry || @user.entries.new
     entry.update!(
-      category: Category.find_by!(key: ENTRY_CATEGORIES.fetch(record.kind)), nature: nil, description: record.account.name,
+      category: Category.find_by!(key: ENTRY_CATEGORIES.fetch(record.account.purpose).fetch(record.kind)), nature: nil, description: record.account.name,
       amount_cents: record.amount_cents, due_on: record.moved_on, status: :paid, paid_on: record.moved_on
     )
     record.entry = entry

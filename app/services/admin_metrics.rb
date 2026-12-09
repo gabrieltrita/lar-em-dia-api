@@ -33,7 +33,8 @@ class AdminMetrics
       with_portfolio: people.where(id: InvestmentPosition.select(:user_id)).count,
       investment_transactions_30d: InvestmentTransaction.where(created_at: since..).count,
       positions_by_goal: InvestmentPosition.goals.keys.index_with(0).merge(InvestmentPosition.group(:goal).count),
-      with_reserve: people.where(id: ReserveAccount.select(:user_id)).count,
+      with_reserve: people.where(id: ReserveAccount.for_reserve.select(:user_id)).count,
+      with_funds: people.where(id: ReserveAccount.for_investment.select(:user_id)).count,
       reserve_accounts_by_kind: ReserveAccount.kinds.keys.index_with(0).merge(ReserveAccount.group(:kind).count)
     }
   end

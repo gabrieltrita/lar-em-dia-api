@@ -76,7 +76,7 @@ class ReserveGrowth
 
   def curve_for(account)
     case account.kind
-    when "cdb" then cdb_curve(BigDecimal(account.cdi_percent_bps) / BPS)
+    when "cdb", "fund" then cdb_curve(BigDecimal(account.cdi_percent_bps) / BPS)
     when "fixed_rate" then fixed_curve(self.class.annual_to_daily(BigDecimal(account.annual_rate_bps) / BPS))
     else selic_curve
     end

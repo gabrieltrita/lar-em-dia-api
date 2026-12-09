@@ -20,8 +20,8 @@ class ReserveLedger
     new(account, movements, ReserveGrowth.new(since: movements.filter_map(&:moved_on).min || today, today: today))
   end
 
-  def self.for_user(user, today: Date.current)
-    accounts = user.reserve_accounts.ordered.includes(:movements).to_a
+  def self.for_user(user, purpose: "reserve", today: Date.current)
+    accounts = user.reserve_accounts.where(purpose: purpose).ordered.includes(:movements).to_a
     since = accounts.flat_map { |account| account.movements.map(&:moved_on) }.min || today
     growth = ReserveGrowth.new(since: since, today: today)
     accounts.map { |account| new(account, account.movements.to_a, growth) }

@@ -17,6 +17,16 @@ RSpec.describe ReserveProjection do
     expect(months.last[:net_cents]).to be > months.first[:net_cents]
   end
 
+  it "projects only the accounts of the purpose asked" do
+    fund = create(:reserve_account, :fund, user: user)
+    create(:reserve_movement, user: user, account: fund, kind: :anchor, moved_on: today, amount_cents: 500_000)
+
+    reserve, investment = travel_to(today) { [ described_class.new(user), described_class.new(user, purpose: "investment") ] }
+
+    expect(reserve.net_cents_on(today)).to eq(0)
+    expect(investment.net_cents_on(today)).to eq(500_000)
+  end
+
   it "answers the net total on a date and the assumptions" do
     projection = travel_to(today) { described_class.new(user) }
 
