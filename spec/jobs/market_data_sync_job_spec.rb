@@ -43,7 +43,7 @@ RSpec.describe MarketDataSyncJob do
     stub_b3_quotes
     stub_cvm_registry
 
-    described_class.perform_now("2026-11-11", with_registry: true)
+    travel_to(Time.zone.local(2026, 11, 12, 7)) { described_class.perform_now("2026-11-11", with_registry: true) }
 
     hglg = Asset.find_by!(ticker: "HGLG11")
     expect(hglg.fund_composition).to have_attributes(reference_on: Date.new(2026, 9, 30), largest_tenant_bps: 466)

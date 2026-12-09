@@ -15,6 +15,7 @@ class Projection
     @from = from.beginning_of_month
     @anchor = user.balances.recent.first
     @reserve = ReserveProjection.new(user)
+    @funds = ReserveProjection.new(user, purpose: "investment")
     @include_investment_income = include_investment_income
     @months = months == ALL_MONTHS ? months_until_last_entry : months
   end
@@ -49,7 +50,7 @@ class Projection
     variable = totals.fetch([ "expense", "variable" ], 0)
     closing = opening + income - fixed - variable
     reserve = @reserve.net_cents_on(month.end_of_month)
-    investments = investments_value_cents(month)
+    investments = investments_value_cents(month) + @funds.net_cents_on(month.end_of_month)
     {
       month: month.strftime("%Y-%m"),
       opening_cents: opening,

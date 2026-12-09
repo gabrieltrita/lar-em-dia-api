@@ -1,12 +1,13 @@
 class ReserveAccount < ApplicationRecord
   MAX_CDI_PERCENT_BPS = 50_000
   MAX_ANNUAL_RATE_BPS = 10_000
-  RATES = { cdi_percent_bps: "cdb", annual_rate_bps: "fixed_rate" }.freeze
+  RATES = { cdi_percent_bps: %w[cdb fund], annual_rate_bps: %w[fixed_rate] }.freeze
 
   belongs_to :user
   has_many :movements, class_name: "ReserveMovement", foreign_key: :account_id, dependent: :delete_all, inverse_of: :account
 
-  enum :kind, { selic_treasury: "selic_treasury", cdb: "cdb", savings: "savings", idle: "idle", fixed_rate: "fixed_rate" }, validate: true
+  enum :kind, { selic_treasury: "selic_treasury", cdb: "cdb", savings: "savings", idle: "idle", fixed_rate: "fixed_rate", fund: "fund" }, validate: true
+  enum :purpose, { reserve: "reserve", investment: "investment" }, prefix: :for, validate: true
 
   encrypts :name
 
@@ -16,6 +17,7 @@ class ReserveAccount < ApplicationRecord
   validates :cdi_percent_bps, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: MAX_CDI_PERCENT_BPS }, allow_nil: true
   validates :annual_rate_bps, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: MAX_ANNUAL_RATE_BPS }, allow_nil: true
   validate :rates_match_kind
+  validate :purpose_unchanged, on: :update
 
   scope :ordered, -> { order(:created_at) }
 
@@ -34,12 +36,16 @@ class ReserveAccount < ApplicationRecord
   private
 
   def rates_match_kind
-    RATES.each do |attribute, rate_kind|
-      if kind == rate_kind
+    RATES.each do |attribute, rate_kinds|
+      if rate_kinds.include?(kind)
         errors.add(attribute, :rate_required) if self[attribute].nil?
       elsif !self[attribute].nil?
         errors.add(attribute, :rate_not_allowed)
       end
     end
+  end
+
+  def purpose_unchanged
+    errors.add(:purpose, :immutable) if purpose_changed?
   end
 end
