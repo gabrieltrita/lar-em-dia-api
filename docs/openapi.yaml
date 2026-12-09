@@ -1634,6 +1634,70 @@ paths:
                         month: { type: string, pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$", example: "2026-11" }
                         contributed_cents: { type: integer, description: Buys with fees minus sale proceeds net of fees, up to the month }
                         market_value_cents: { type: integer }
+  /portfolio/net_worth:
+    get:
+      tags: [Investments]
+      summary: Everything the user has invested, by class, today and month by month
+      description: |
+        Adds the portfolio (`stock` and `fii`, valued as in `GET /portfolio/history`), the emergency reserve
+        (`reserve`, every reserve account whatever its kind) and the investment accounts by kind (`fund`, `cdb`,
+        `selic_treasury`, `fixed_rate`, `vgbl`, `pgbl`, `savings`, `idle`), valued at their net value as in
+        `GET /portfolio/funds`. `contributed_cents` is the net contribution of the portfolio and the amount still
+        invested in the accounts. `allocation` splits today's value without the emergency reserve into
+        `national_stocks`, `fiis`, `etfs`, `international_stocks`, `crypto`, `fixed_income` (`fund`, `cdb`,
+        `selic_treasury`, `fixed_rate`, `savings`, `idle`) and `pension` (`vgbl`, `pgbl`), with each share in basis
+        points of that total (groups without money are left out). Months run from the first transaction or movement to the current month (at most the
+        last 120), and the last month is valued today. Classes without money are left out.
+      responses:
+        "200":
+          description: Totals, classes and months
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [totals, classes, allocation, history]
+                    properties:
+                      totals: { $ref: "#/components/schemas/NetWorthSlice" }
+                      classes:
+                        type: array
+                        items:
+                          allOf:
+                            - type: object
+                              required: [key]
+                              properties:
+                                key: { $ref: "#/components/schemas/NetWorthClass" }
+                            - { $ref: "#/components/schemas/NetWorthSlice" }
+                      allocation:
+                        type: array
+                        items:
+                          type: object
+                          required: [group, value_cents, share_bps]
+                          properties:
+                            group: { type: string, enum: [national_stocks, fiis, etfs, international_stocks, crypto, fixed_income, pension] }
+                            value_cents: { type: integer }
+                            share_bps: { type: integer, minimum: 0, maximum: 10000 }
+                      history:
+                        type: array
+                        items:
+                          type: object
+                          required: [month, contributed_cents, value_cents, classes]
+                          properties:
+                            month: { type: string, pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$", example: "2026-11" }
+                            contributed_cents: { type: integer }
+                            value_cents: { type: integer }
+                            classes:
+                              type: object
+                              description: Keyed by class
+                              additionalProperties:
+                                type: object
+                                required: [contributed_cents, value_cents]
+                                properties:
+                                  contributed_cents: { type: integer }
+                                  value_cents: { type: integer }
   /portfolio/funds:
     get:
       tags: [Investments]
@@ -1792,9 +1856,12 @@ paths:
       tags: [Reserve]
       summary: Create an emergency reserve or investment fund account
       description: |
-        `cdi_percent_bps` is required for a `cdb` or a `fund` and `annual_rate_bps` for a `fixed_rate` account
-        (`rate_required`); any other kind refuses them (`rate_not_allowed`). `tax_exempt` marks an LCI, an LCA or an
-        incentivized infrastructure fund; savings and idle money are always exempt. `purpose` `investment` keeps the
+        `cdi_percent_bps` is required for a `cdb`, a `fund`, a `vgbl` or a `pgbl` and `annual_rate_bps` for a
+        `fixed_rate` account (`rate_required`); any other kind refuses them (`rate_not_allowed`). `tax_exempt` marks an
+        LCI, an LCA or an incentivized infrastructure fund; savings and idle money are always exempt, and private
+        pension plans (`vgbl`, `pgbl`) carry no tax estimate because it depends on the table chosen in the plan.
+        `crypto`, `international_stock` and `etf` (like `idle`) do not grow and carry no tax estimate: the user keeps
+        their value up to date with anchor movements. `purpose` `investment` keeps the
         account out of the emergency reserve (`GET /reserve`, `GET /reserve/projection` and `reserve_cents`): it is
         listed by `GET /portfolio/funds` and counted in the projection's `investments_value_cents`, and its movements
         with `debit_balance` use the investment contribution and redemption categories.
@@ -2554,9 +2621,9 @@ components:
       properties:
         id: { type: string, format: uuid }
         name: { type: string, maxLength: 100 }
-        kind: { type: string, enum: [selic_treasury, cdb, savings, idle, fixed_rate, fund] }
+        kind: { type: string, enum: [selic_treasury, cdb, savings, idle, fixed_rate, fund, vgbl, pgbl, crypto, international_stock, etf] }
         purpose: { type: string, enum: [reserve, investment] }
-        cdi_percent_bps: { type: [integer, "null"], description: "Percentage of the CDI in basis points (110% is 11000); CDB and fund only" }
+        cdi_percent_bps: { type: [integer, "null"], description: "Percentage of the CDI in basis points (110% is 11000); CDB, fund, VGBL and PGBL only" }
         annual_rate_bps: { type: [integer, "null"], description: "Annual rate in basis points (12% is 1200); fixed rate only" }
         tax_exempt: { type: boolean, description: "LCI, LCA or incentivized infrastructure fund" }
         created_at: { type: string, format: date-time }
@@ -2565,7 +2632,7 @@ components:
       type: object
       properties:
         name: { type: string, maxLength: 100 }
-        kind: { type: string, enum: [selic_treasury, cdb, savings, idle, fixed_rate, fund] }
+        kind: { type: string, enum: [selic_treasury, cdb, savings, idle, fixed_rate, fund, vgbl, pgbl, crypto, international_stock, etf] }
         purpose: { type: string, enum: [reserve, investment], default: reserve, description: Only on create }
         cdi_percent_bps: { type: [integer, "null"], minimum: 1, maximum: 50000 }
         annual_rate_bps: { type: [integer, "null"], minimum: 1, maximum: 10000 }
@@ -2590,6 +2657,16 @@ components:
         moved_on: { type: string, format: date, description: Today or a past date }
         amount_cents: { type: integer, minimum: 0, maximum: 10000000000000, description: Zero only on an anchor }
         debit_balance: { type: boolean, default: false, description: Deposits and withdrawals only }
+    NetWorthClass:
+      type: string
+      enum: [stock, fii, etf, international_stock, crypto, reserve, fund, cdb, selic_treasury, fixed_rate, vgbl, pgbl, savings, idle]
+    NetWorthSlice:
+      type: object
+      required: [contributed_cents, value_cents, gain_cents]
+      properties:
+        contributed_cents: { type: integer }
+        value_cents: { type: integer }
+        gain_cents: { type: integer }
     ReserveValue:
       type: object
       required: [gross_cents, net_cents, invested_cents, yield_cents, tax_cents]
@@ -3020,7 +3097,7 @@ components:
             reserve_accounts_by_kind:
               type: object
               description: Emergency reserve and investment fund accounts together
-              required: [selic_treasury, cdb, savings, idle, fixed_rate, fund]
+              required: [selic_treasury, cdb, savings, idle, fixed_rate, fund, vgbl, pgbl, crypto, international_stock, etf]
               properties:
                 selic_treasury: { type: integer }
                 cdb: { type: integer }
@@ -3028,6 +3105,11 @@ components:
                 idle: { type: integer }
                 fixed_rate: { type: integer }
                 fund: { type: integer }
+                vgbl: { type: integer }
+                pgbl: { type: integer }
+                crypto: { type: integer }
+                international_stock: { type: integer }
+                etf: { type: integer }
         signups_by_week:
           type: array
           description: The last 12 weeks, oldest first

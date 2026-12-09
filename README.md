@@ -632,3 +632,15 @@ GET    /portfolio/funds                       -> totals, accounts (with gross, n
 - `purpose` (`reserve` by default, or `investment`) is set on create and cannot change (`immutable`). Investment accounts are left out of `GET /reserve`, `GET /reserve/projection` and `reserve_cents`; `GET /portfolio/funds` values them today and each `GET /projection` month adds their net value on its last day to `investments_value_cents`, so `net_worth_cents` counts them once.
 - Movements and values work as in the emergency reserve (feature 23): an anchor for what is already invested, deposits and withdrawals, growth from the Central Bank rates and the regressive income tax per deposit. `tax_exempt` covers incentivized infrastructure funds; semiannual come-cotas and IOF are ignored, so the net value is an estimate. With `debit_balance`, deposits and withdrawals use the `investment_contribution` and `investment_redemption` categories.
 - Fund accounts are personal data like the other reserve accounts. Admin metrics count users with funds (`with_funds`) and `fund` in `reserve_accounts_by_kind`.
+
+### 28. Net worth by class and allocation (Lar em Dia)
+
+```http
+GET    /portfolio/net_worth                   -> totals, classes, allocation, history (months with classes)
+POST   /reserve_accounts { "name": "Previdência", "kind": "vgbl", "purpose": "investment", "cdi_percent_bps": 10000 }
+POST   /reserve_accounts { "name": "Bitcoin", "kind": "crypto", "purpose": "investment" }
+```
+
+- `NetWorth` adds the portfolio (`stock`, `fii`), the emergency reserve (`reserve`, any kind) and the investment accounts by kind into one total, with the value and the contributed amount per class today and on every month end since the first transaction or movement (at most 120 months, the last month valued today). Accounts count at their net value, the portfolio as in `GET /portfolio/history`.
+- `allocation` splits today's value without the emergency reserve into `national_stocks`, `fiis`, `etfs`, `international_stocks`, `crypto`, `fixed_income` and `pension`, with `share_bps` per group, for a pie chart.
+- New account kinds: `vgbl` and `pgbl` (private pension, grown by `cdi_percent_bps` like a fund; no tax estimate because it depends on the plan's table) and `crypto`, `international_stock` and `etf`, which, like `idle`, never grow: the user records an anchor ("today it is worth X") to update them.

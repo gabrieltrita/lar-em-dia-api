@@ -21,7 +21,7 @@ RSpec.describe ReserveAccount do
   it "validates the name and the kind" do
     expect(error_codes(build(:reserve_account, name: ""), :name)).to eq([ :blank ])
     expect(error_codes(build(:reserve_account, name: "a" * 101), :name)).to eq([ :too_long ])
-    expect(build(:reserve_account, kind: "crypto")).not_to be_valid
+    expect(build(:reserve_account, kind: "gold")).not_to be_valid
   end
 
   it "requires the CDI percentage on a CDB and the annual rate on a fixed rate account, and refuses them elsewhere" do
@@ -33,8 +33,9 @@ RSpec.describe ReserveAccount do
     expect(error_codes(build(:reserve_account, kind: :fixed_rate, annual_rate_bps: 0), :annual_rate_bps)).to eq([ :greater_than ])
   end
 
-  it "requires the CDI percentage on a fund" do
+  it "requires the CDI percentage on a fund or a private pension plan" do
     expect(build(:reserve_account, :fund)).to be_valid
+    expect(error_codes(build(:reserve_account, :fund, kind: :pgbl, cdi_percent_bps: nil), :cdi_percent_bps)).to eq([ :rate_required ])
     expect(error_codes(build(:reserve_account, :fund, cdi_percent_bps: nil), :cdi_percent_bps)).to eq([ :rate_required ])
   end
 
@@ -50,6 +51,7 @@ RSpec.describe ReserveAccount do
   it "is exempt when marked, and savings and idle money always are" do
     expect(%i[selic_treasury savings idle].map { |kind| build(:reserve_account, kind: kind).exempt? }).to eq([ false, true, true ])
     expect(build(:reserve_account, :cdb, tax_exempt: true).exempt?).to be(true)
+    expect(%i[vgbl pgbl].map { |kind| build(:reserve_account, :fund, kind: kind, tax_exempt: false).exempt? }).to eq([ true, true ])
   end
 
   it "deletes its movements and the entries they created" do

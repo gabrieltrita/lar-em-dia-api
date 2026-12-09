@@ -41,6 +41,7 @@ RSpec.describe ReserveGrowth do
       fund = build(:reserve_account, :fund, cdi_percent_bps: 11_000)
 
       expect(factor(fund, Date.new(2026, 10, 1), Date.new(2026, 10, 2))).to eq(BigDecimal("1.000558668"))
+      expect(factor(fund.dup.tap { |plan| plan.kind = :pgbl }, Date.new(2026, 10, 1), Date.new(2026, 10, 2))).to eq(BigDecimal("1.000558668"))
     end
 
     it "grows a fixed rate account by its annual rate on business days" do

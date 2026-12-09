@@ -34,7 +34,8 @@ RSpec.describe "Admin::Metrics", type: :request do
       "with_balance" => 1, "with_entries" => 1, "with_5_series" => 1, "entries_created_30d" => 1,
       "with_portfolio" => 2, "investment_transactions_30d" => 1, "positions_by_goal" => { "income" => 1, "growth" => 1 },
       "with_reserve" => 1, "with_funds" => 1,
-      "reserve_accounts_by_kind" => { "selic_treasury" => 1, "cdb" => 1, "savings" => 0, "idle" => 0, "fixed_rate" => 0, "fund" => 1 }
+      "reserve_accounts_by_kind" => { "selic_treasury" => 1, "cdb" => 1, "savings" => 0, "idle" => 0, "fixed_rate" => 0, "fund" => 1, "vgbl" => 0, "pgbl" => 0, "crypto" => 0,
+      "international_stock" => 0, "etf" => 0 }
     )
     expect(response.body).not_to include("Private rent", "123456")
   end
