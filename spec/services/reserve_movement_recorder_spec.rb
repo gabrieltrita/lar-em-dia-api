@@ -25,6 +25,18 @@ RSpec.describe ReserveMovementRecorder do
     expect(withdrawal.entry).to have_attributes(kind: "income", amount_cents: 40_000, paid_on: Date.new(2026, 10, 1), nature: nil)
   end
 
+  it "uses the investment categories for a fund account" do
+    create(:category, :expense, key: "investment_contribution")
+    create(:category, key: "investment_redemption")
+    fund = create(:reserve_account, :fund, user: user)
+
+    deposit = record(account_id: fund.id, debit_balance: true)
+    withdrawal = record(account_id: fund.id, kind: "withdrawal", amount_cents: 40_000, debit_balance: true)
+
+    expect(deposit.entry).to have_attributes(kind: "expense", description: "BTG AUVP Infra CDI FIRF", category: Category.find_by(key: "investment_contribution"))
+    expect(withdrawal.entry).to have_attributes(kind: "income", category: Category.find_by(key: "investment_redemption"))
+  end
+
   it "refuses another user's account" do
     recorder = described_class.new(user)
 

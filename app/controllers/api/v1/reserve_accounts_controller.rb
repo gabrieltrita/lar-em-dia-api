@@ -1,7 +1,7 @@
 module Api
   module V1
     class ReserveAccountsController < ApplicationController
-      FIELDS = %i[name kind cdi_percent_bps annual_rate_bps tax_exempt].freeze
+      FIELDS = %i[name kind purpose cdi_percent_bps annual_rate_bps tax_exempt].freeze
 
       before_action :set_account, only: %i[show update destroy]
 

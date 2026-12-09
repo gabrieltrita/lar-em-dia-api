@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_20_002000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_001000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -25,6 +25,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_002000) do
     t.integer "position", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "category_id"
+    t.index ["category_id"], name: "index_allocation_targets_on_category_id"
     t.index ["reserve_account_id"], name: "index_allocation_targets_on_reserve_account_id"
     t.index ["user_id", "position"], name: "index_allocation_targets_on_user_id_and_position"
     t.index ["user_id"], name: "index_allocation_targets_on_user_remainder", unique: true, where: "((mode)::text = 'remainder'::text)"
@@ -145,14 +147,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_002000) do
   create_table "categories", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "kind", null: false
     t.string "key", null: false
-    t.string "name", null: false
+    t.text "name", null: false
     t.integer "position", default: 0, null: false
     t.boolean "active", default: true, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "default_nature"
+    t.uuid "user_id"
     t.index ["key"], name: "index_categories_on_key", unique: true
     t.index ["kind", "position"], name: "index_categories_on_kind_and_position"
+    t.index ["user_id"], name: "index_categories_on_user_id"
   end
 
   create_table "company_financials", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -323,6 +327,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_002000) do
     t.boolean "tax_exempt", default: false, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "purpose", default: "reserve", null: false
     t.index ["user_id"], name: "index_reserve_accounts_on_user_id"
   end
 
@@ -374,6 +379,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_002000) do
     t.index ["role"], name: "index_users_on_role"
   end
 
+  add_foreign_key "allocation_targets", "categories"
   add_foreign_key "allocation_targets", "reserve_accounts", on_delete: :nullify
   add_foreign_key "allocation_targets", "users"
   add_foreign_key "allocations", "allocation_targets", column: "target_id", on_delete: :cascade
@@ -385,6 +391,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_002000) do
   add_foreign_key "asset_quotes", "assets"
   add_foreign_key "audit_logs", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "balances", "users"
+  add_foreign_key "categories", "users"
   add_foreign_key "consents", "users", on_delete: :cascade
   add_foreign_key "entries", "categories"
   add_foreign_key "entries", "entry_series", column: "series_id"
