@@ -16,6 +16,10 @@ module Api
         render json: { data: PortfolioHistory.new(user: current_user).months }
       end
 
+      def funds
+        render json: { data: FundSummary.new(current_user).to_h }
+      end
+
       def income
         months = params[:months].blank? ? DistributionIncome::DEFAULT_MONTHS : Integer(params[:months].to_s, 10, exception: false)
         unless DistributionIncome::MONTHS_RANGE.cover?(months)

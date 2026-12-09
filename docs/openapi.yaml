@@ -69,7 +69,8 @@ info:
     (`nature` on an income entry, `kind` on an installments series of income) and `not_a_number`,
     `greater_than_or_equal_to`, `less_than_or_equal_to` (series `entries_count` and `total_cents`, and amounts above
     100,000,000,000.00 or a balance below its negative) and `present` (series `entries_count` and `total_cents`), and
-    `immutable` (a category's `key` or `kind` after it is created, or an investment transaction's `ticker`),
+    `immutable` (a category's `key` or `kind` after it is created, an investment transaction's `ticker` or a reserve
+    account's `purpose`),
     `unknown_asset` (a `ticker` that is not in the catalog, or a distribution's `ticker` without a position),
     `stock_only` (a distribution recorded by hand on an FII), `before_record_on` (a distribution paid before its record
     date), `no_income_data` (a simulation `ticker` without a price or distributions to project), `insufficient_quantity` (a transaction that would leave the
@@ -1572,6 +1573,37 @@ paths:
                         month: { type: string, pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$", example: "2026-11" }
                         contributed_cents: { type: integer, description: Buys with fees minus sale proceeds net of fees, up to the month }
                         market_value_cents: { type: integer }
+  /portfolio/funds:
+    get:
+      tags: [Investments]
+      summary: Investment fund accounts of the current user, valued today
+      description: |
+        The reserve accounts created with `purpose` `investment`, such as a fund that follows a percentage of the CDI.
+        They are valued like the emergency reserve: deposits grow from their dates with the Central Bank rates, the
+        last known rate fills missing days, and the income tax is estimated per deposit with the regressive table
+        (semiannual come-cotas and IOF ignored). Funds are not part of `totals`, `goals` or `positions` of
+        `GET /portfolio`.
+      responses:
+        "200":
+          description: Funds and totals
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [totals, accounts, rates_as_of]
+                    properties:
+                      totals: { $ref: "#/components/schemas/ReserveValue" }
+                      accounts:
+                        type: array
+                        items:
+                          allOf:
+                            - { $ref: "#/components/schemas/ReserveAccount" }
+                            - { $ref: "#/components/schemas/ReserveValue" }
+                      rates_as_of: { type: [string, "null"], format: date, description: Date of the latest CDI rate imported }
   /portfolio/income:
     get:
       tags: [Investments]
@@ -1682,7 +1714,7 @@ paths:
   /reserve_accounts:
     get:
       tags: [Reserve]
-      summary: List the current user's emergency reserve accounts, oldest first
+      summary: List the current user's emergency reserve and investment fund accounts, oldest first
       responses:
         "200":
           description: Accounts
@@ -1697,11 +1729,14 @@ paths:
                     items: { $ref: "#/components/schemas/ReserveAccount" }
     post:
       tags: [Reserve]
-      summary: Create an emergency reserve account
+      summary: Create an emergency reserve or investment fund account
       description: |
-        `cdi_percent_bps` is required for a `cdb` and `annual_rate_bps` for a `fixed_rate` account (`rate_required`);
-        any other kind refuses them (`rate_not_allowed`). `tax_exempt` marks an LCI or LCA; savings and idle money are
-        always exempt.
+        `cdi_percent_bps` is required for a `cdb` or a `fund` and `annual_rate_bps` for a `fixed_rate` account
+        (`rate_required`); any other kind refuses them (`rate_not_allowed`). `tax_exempt` marks an LCI, an LCA or an
+        incentivized infrastructure fund; savings and idle money are always exempt. `purpose` `investment` keeps the
+        account out of the emergency reserve (`GET /reserve`, `GET /reserve/projection` and `reserve_cents`): it is
+        listed by `GET /portfolio/funds` and counted in the projection's `investments_value_cents`, and its movements
+        with `debit_balance` use the investment contribution and redemption categories.
       requestBody:
         required: true
         content:
@@ -1722,8 +1757,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
     patch:
       tags: [Reserve]
-      summary: Update an emergency reserve account
-      description: Changing the kind recomputes the account from its movements; send the rate the new kind needs and `null` for the other.
+      summary: Update an emergency reserve or investment fund account
+      description: |
+        Changing the kind recomputes the account from its movements; send the rate the new kind needs and `null` for
+        the other. The `purpose` cannot change (`immutable`).
       requestBody:
         required: true
         content:
@@ -1740,7 +1777,7 @@ paths:
         "200": { $ref: "#/components/responses/ReserveAccount" }
     delete:
       tags: [Reserve]
-      summary: Delete an emergency reserve account
+      summary: Delete an emergency reserve or investment fund account
       description: Also deletes its movements and the expenses and income they created with `debit_balance`.
       responses:
         "200": { $ref: "#/components/responses/DeletedId" }
@@ -2451,21 +2488,23 @@ components:
         updated_at: { type: string, format: date-time }
     ReserveAccount:
       type: object
-      required: [id, name, kind, cdi_percent_bps, annual_rate_bps, tax_exempt]
+      required: [id, name, kind, purpose, cdi_percent_bps, annual_rate_bps, tax_exempt]
       properties:
         id: { type: string, format: uuid }
         name: { type: string, maxLength: 100 }
-        kind: { type: string, enum: [selic_treasury, cdb, savings, idle, fixed_rate] }
-        cdi_percent_bps: { type: [integer, "null"], description: "Percentage of the CDI in basis points (110% is 11000); CDB only" }
+        kind: { type: string, enum: [selic_treasury, cdb, savings, idle, fixed_rate, fund] }
+        purpose: { type: string, enum: [reserve, investment] }
+        cdi_percent_bps: { type: [integer, "null"], description: "Percentage of the CDI in basis points (110% is 11000); CDB and fund only" }
         annual_rate_bps: { type: [integer, "null"], description: "Annual rate in basis points (12% is 1200); fixed rate only" }
-        tax_exempt: { type: boolean, description: LCI or LCA }
+        tax_exempt: { type: boolean, description: "LCI, LCA or incentivized infrastructure fund" }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     ReserveAccountInput:
       type: object
       properties:
         name: { type: string, maxLength: 100 }
-        kind: { type: string, enum: [selic_treasury, cdb, savings, idle, fixed_rate] }
+        kind: { type: string, enum: [selic_treasury, cdb, savings, idle, fixed_rate, fund] }
+        purpose: { type: string, enum: [reserve, investment], default: reserve, description: Only on create }
         cdi_percent_bps: { type: [integer, "null"], minimum: 1, maximum: 50000 }
         annual_rate_bps: { type: [integer, "null"], minimum: 1, maximum: 10000 }
         tax_exempt: { type: boolean, default: false }
@@ -2872,7 +2911,7 @@ components:
         negative: { type: boolean, description: The month closes below zero }
         reserve_cents: { type: integer, description: Net value of the emergency reserve on the month's last day, as in `GET /reserve/projection` }
         investment_income_cents: { type: integer, minimum: 0, description: Forecast distributions of the portfolio, as in `GET /portfolio/income`; zero up to the current month or with `include_investment_income=false` }
-        investments_value_cents: { type: integer, minimum: 0, description: "Portfolio value as in `GET /portfolio/history`; months after the current one repeat today's value, with no forecast appreciation" }
+        investments_value_cents: { type: integer, minimum: 0, description: "Portfolio value as in `GET /portfolio/history`, where months after the current one repeat today's value with no forecast appreciation, plus the net value of the investment fund accounts at the end of the month, grown like the reserve" }
         net_worth_cents: { type: integer, description: "`closing_cents` plus `reserve_cents` plus `investments_value_cents`" }
         expense_by_category:
           type: array
@@ -2899,7 +2938,7 @@ components:
             with_two_factor: { type: integer }
         engagement:
           type: object
-          required: [with_balance, with_entries, with_5_series, entries_created_30d, with_portfolio, investment_transactions_30d, positions_by_goal, with_reserve, reserve_accounts_by_kind]
+          required: [with_balance, with_entries, with_5_series, entries_created_30d, with_portfolio, investment_transactions_30d, positions_by_goal, with_reserve, with_funds, reserve_accounts_by_kind]
           properties:
             with_balance: { type: integer, description: Users with at least one balance }
             with_entries: { type: integer, description: Users with at least one entry }
@@ -2914,15 +2953,18 @@ components:
                 income: { type: integer }
                 growth: { type: integer }
             with_reserve: { type: integer, description: Users with at least one emergency reserve account }
+            with_funds: { type: integer, description: Users with at least one investment fund account }
             reserve_accounts_by_kind:
               type: object
-              required: [selic_treasury, cdb, savings, idle, fixed_rate]
+              description: Emergency reserve and investment fund accounts together
+              required: [selic_treasury, cdb, savings, idle, fixed_rate, fund]
               properties:
                 selic_treasury: { type: integer }
                 cdb: { type: integer }
                 savings: { type: integer }
                 idle: { type: integer }
                 fixed_rate: { type: integer }
+                fund: { type: integer }
         signups_by_week:
           type: array
           description: The last 12 weeks, oldest first

@@ -9,5 +9,13 @@ FactoryBot.define do
       kind { :cdb }
       cdi_percent_bps { 10_000 }
     end
+
+    trait :fund do
+      name { "BTG AUVP Infra CDI FIRF" }
+      kind { :fund }
+      purpose { :investment }
+      cdi_percent_bps { 10_000 }
+      tax_exempt { true }
+    end
   end
 end
