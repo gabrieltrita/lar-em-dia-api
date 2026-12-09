@@ -1,12 +1,14 @@
 class ReserveAccount < ApplicationRecord
   MAX_CDI_PERCENT_BPS = 50_000
   MAX_ANNUAL_RATE_BPS = 10_000
-  RATES = { cdi_percent_bps: %w[cdb fund], annual_rate_bps: %w[fixed_rate] }.freeze
+  MANUAL_KINDS = %w[idle crypto international_stock etf].freeze
+  RATES = { cdi_percent_bps: %w[cdb fund vgbl pgbl], annual_rate_bps: %w[fixed_rate] }.freeze
 
   belongs_to :user
   has_many :movements, class_name: "ReserveMovement", foreign_key: :account_id, dependent: :delete_all, inverse_of: :account
 
-  enum :kind, { selic_treasury: "selic_treasury", cdb: "cdb", savings: "savings", idle: "idle", fixed_rate: "fixed_rate", fund: "fund" }, validate: true
+  enum :kind, { selic_treasury: "selic_treasury", cdb: "cdb", savings: "savings", idle: "idle", fixed_rate: "fixed_rate", fund: "fund", vgbl: "vgbl", pgbl: "pgbl",
+                 crypto: "crypto", international_stock: "international_stock", etf: "etf" }, validate: true
   enum :purpose, { reserve: "reserve", investment: "investment" }, prefix: :for, validate: true
 
   encrypts :name
@@ -22,7 +24,15 @@ class ReserveAccount < ApplicationRecord
   scope :ordered, -> { order(:created_at) }
 
   def exempt?
-    tax_exempt || savings? || idle?
+    tax_exempt || savings? || pension? || manual_value?
+  end
+
+  def manual_value?
+    MANUAL_KINDS.include?(kind)
+  end
+
+  def pension?
+    vgbl? || pgbl?
   end
 
   def destroy_with_entries!

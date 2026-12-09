@@ -9,6 +9,7 @@ resource :portfolio, only: :show do
   get :history
   get :income
   get :funds
+  get :net_worth
   post :simulation
 end
 resources :asset_distributions, only: %i[index create update destroy]

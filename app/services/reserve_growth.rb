@@ -55,7 +55,7 @@ class ReserveGrowth
   end
 
   def factor(account, from, to)
-    return ONE if to <= from || account.idle?
+    return ONE if to <= from || account.manual_value?
     return savings_factor(from, to) if account.savings?
 
     curve_for(account).factor(from, to)
@@ -76,7 +76,7 @@ class ReserveGrowth
 
   def curve_for(account)
     case account.kind
-    when "cdb", "fund" then cdb_curve(BigDecimal(account.cdi_percent_bps) / BPS)
+    when "cdb", "fund", "vgbl", "pgbl" then cdb_curve(BigDecimal(account.cdi_percent_bps) / BPS)
     when "fixed_rate" then fixed_curve(self.class.annual_to_daily(BigDecimal(account.annual_rate_bps) / BPS))
     else selic_curve
     end
